@@ -18,4 +18,7 @@ Code.require_file("../support/test_workspace.ex", __DIR__)
 {:ok, server} = Wallaby.Integration.TestServer.start()
 Application.put_env(:wallaby, :base_url, server.base_url)
 
+Code.require_file("../live_app/live_app.ex", __DIR__)
+Application.put_env(:wallaby_lightpanda, :live_url, WallabyLightpanda.LiveApp.start())
+
 ExUnit.start()

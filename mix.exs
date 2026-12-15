@@ -26,7 +26,11 @@ defmodule WallabyLightpanda.MixProject do
     [
       {:wallaby, "~> 0.31"},
       {:mint_web_socket, "~> 1.0"},
-      {:jason, "~> 1.4"}
+      {:jason, "~> 1.4"},
+      # LiveView integration tests.
+      {:phoenix, "~> 1.8", only: :test},
+      {:phoenix_live_view, "~> 1.1", only: :test},
+      {:bandit, "~> 1.5", only: :test}
     ]
   end
 end

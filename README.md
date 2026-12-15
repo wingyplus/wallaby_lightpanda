@@ -87,6 +87,29 @@ them differently from Chrome:
 - **Email and URL inputs** receive typed text in one insertion, because
   Lightpanda sanitizes them on every keystroke and would drop spaces.
 
+## Phoenix LiveView
+
+LiveView pages connect over their WebSocket and stay connected. The suite in
+`integration_test/lightpanda/live_view_test.exs` runs a Phoenix 1.8 /
+LiveView 1.2 application through the driver and covers:
+
+- the connection, and server pushes that arrive without a browser action;
+- the session's `BeamMetadata` in the socket's user agent, so
+  `get_connect_info(socket, :user_agent)` works with the Ecto SQL sandbox;
+- `phx-click`, hooks, `phx-window-keydown` and `JS.show`/`JS.hide`;
+- `phx-change` and `phx-submit` with text, email, select, checkbox and
+  textarea fields, `clear`, and submitting by button or Enter;
+- patch and navigate links, `push_patch`, `push_navigate` and `redirect`;
+- `live_file_input` uploads;
+- loading the client from deferred `<head>` scripts, as `mix phx.new` does.
+
+As in any browser, LiveView applies `JS` commands asynchronously. Wait for
+the result with `assert_has` (for example `assert_has(css("#panel", visible:
+false))`): `refute_has` fails as soon as it finds the element instead of
+waiting for it to go away. Likewise, wait for `[data-phx-main].phx-connected`
+before interacting with a page you just visited, or an early click can race
+the socket join, as with any browser.
+
 ## Limitations
 
 Lightpanda does not render pages. Element sizes and positions come from an
