@@ -23,27 +23,38 @@ defmodule WallabyLightpanda.Installer do
   @doc false
   def default_version, do: @default_version
 
+  @doc """
+  The `config :wallaby, :lightpanda` keyword list.
+
+  Every function that reads configuration takes it as an optional argument,
+  defaulting to this.
+  """
+  @spec config() :: keyword
+  def config, do: Application.get_env(:wallaby, :lightpanda, [])
+
   @doc "The Lightpanda version that will be installed."
-  def version, do: config(:version, @default_version)
+  def version(config \\ config()), do: Keyword.get(config, :version, @default_version)
 
   @doc "The directory binaries are installed into."
-  def install_dir do
-    config(:install_dir, "_build/lightpanda")
+  def install_dir(config \\ config()) do
+    config
+    |> Keyword.get(:install_dir, "_build/lightpanda")
     |> Path.expand()
   end
 
   @doc "The path `mix lightpanda.install` writes the binary to."
-  def install_path, do: Path.join([install_dir(), version(), "lightpanda"])
+  def install_path(config \\ config()),
+    do: Path.join([install_dir(config), version(config), "lightpanda"])
 
   @doc """
   Returns `{:ok, path}` to an executable Lightpanda binary, or `:error`.
   """
-  @spec find_binary() :: {:ok, Path.t()} | :error
-  def find_binary do
+  @spec find_binary(keyword) :: {:ok, Path.t()} | :error
+  def find_binary(config \\ config()) do
     [
-      config(:path, nil),
+      config[:path],
       System.get_env("LIGHTPANDA_PATH"),
-      install_path(),
+      install_path(config),
       System.find_executable("lightpanda")
     ]
     |> Enum.find(fn path -> is_binary(path) and executable?(path) end)
@@ -59,15 +70,15 @@ defmodule WallabyLightpanda.Installer do
   Returns `{:ok, path}` or `{:error, reason}`. Pass `force: true` to
   download again.
   """
-  @spec install(keyword) :: {:ok, Path.t()} | {:error, term}
-  def install(opts \\ []) do
-    path = Keyword.get(opts, :path, install_path())
+  @spec install(keyword, keyword) :: {:ok, Path.t()} | {:error, term}
+  def install(config \\ config(), opts \\ []) do
+    path = Keyword.get(opts, :path, install_path(config))
 
     if executable?(path) and not Keyword.get(opts, :force, false) do
       {:ok, path}
     else
       with {:ok, asset} <- asset_name(),
-           url = Keyword.get(opts, :url, "#{@release_url}/#{version()}/#{asset}"),
+           url = Keyword.get(opts, :url, "#{@release_url}/#{version(config)}/#{asset}"),
            {:ok, body} <- download(url) do
         File.mkdir_p!(Path.dirname(path))
         tmp = path <> ".download"
@@ -134,11 +145,5 @@ defmodule WallabyLightpanda.Installer do
       {:ok, %File.Stat{type: :regular, mode: mode}} -> Bitwise.band(mode, 0o111) != 0
       _ -> false
     end
-  end
-
-  defp config(key, default) do
-    :wallaby
-    |> Application.get_env(:lightpanda, [])
-    |> Keyword.get(key, default)
   end
 end

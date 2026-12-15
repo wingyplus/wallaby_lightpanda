@@ -18,17 +18,16 @@ def deps do
 end
 ```
 
-Download the browser (does nothing if it is already installed). The task
-comes with the dependency, so run it in the environment the dependency is
-available in:
+Download the browser. The task comes with the dependency, so run it in the
+environment the dependency is available in:
 
 ```console
-$ MIX_ENV=test mix lightpanda.install
+$ MIX_ENV=test mix lightpanda.install --if-missing
 ```
 
-The binary goes to `_build/lightpanda/<version>/lightpanda`. Use `--force` to
-download it again, or `--version` to pick another release. On CI, run the task
-before `mix test`.
+The binary goes to `_build/lightpanda/<version>/lightpanda`. Without
+`--if-missing` the task always downloads, replacing the installed binary.
+`--version` picks another release. On CI, run the task before `mix test`.
 
 Tell Wallaby to use the driver:
 
@@ -103,7 +102,7 @@ Wallaby v0.31.0 (MIT, see `integration_test/WALLABY_LICENSE.md`). It runs the
 cases every driver has to pass, plus the extra cases Wallaby runs for Chrome.
 
 ```console
-$ mix lightpanda.install
+$ mix lightpanda.install --if-missing
 $ mix test
 ```
 

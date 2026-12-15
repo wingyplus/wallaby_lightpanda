@@ -1,29 +1,32 @@
 defmodule Mix.Tasks.Lightpanda.Install do
-  @shortdoc "Downloads the Lightpanda browser if it is missing"
+  @shortdoc "Downloads the Lightpanda browser"
 
   @moduledoc """
   Downloads the Lightpanda browser binary used by `WallabyLightpanda`.
 
       $ mix lightpanda.install
+      $ mix lightpanda.install --if-missing
 
-  The binary is written to `_build/lightpanda/<version>/lightpanda`. Nothing
-  is downloaded when it is already there, or when a binary is configured with
-  `config :wallaby, :lightpanda, path: ...` or `LIGHTPANDA_PATH`.
+  The binary is written to `_build/lightpanda/<version>/lightpanda`, replacing
+  any binary already there.
 
   ## Options
 
-    * `--force` - download again even if the binary exists
+    * `--if-missing` - download only when no binary is found: nothing is
+      downloaded when `WallabyLightpanda.Installer.find_binary/1` finds one
+      (configured with `config :wallaby, :lightpanda, path: ...`,
+      `LIGHTPANDA_PATH`, already installed, or `lightpanda` in `PATH`).
+      Defaults to `false`.
     * `--version` - the Lightpanda release to install (defaults to the
       `:version` configured under `config :wallaby, :lightpanda`, or
       #{inspect(WallabyLightpanda.Installer.default_version())})
-    * `--if-missing` - accepted for compatibility; this is the default
   """
 
   use Mix.Task
 
   alias WallabyLightpanda.Installer
 
-  @switches [force: :boolean, version: :string, if_missing: :boolean]
+  @switches [if_missing: :boolean, version: :string]
 
   @impl Mix.Task
   def run(args) do
@@ -31,38 +34,27 @@ defmodule Mix.Tasks.Lightpanda.Install do
 
     Mix.Task.run("loadconfig")
 
-    if version = opts[:version] do
-      config = Application.get_env(:wallaby, :lightpanda, [])
-      Application.put_env(:wallaby, :lightpanda, Keyword.put(config, :version, version))
-    end
+    config =
+      case opts[:version] do
+        nil -> Installer.config()
+        version -> Keyword.put(Installer.config(), :version, version)
+      end
 
-    force? = Keyword.get(opts, :force, false)
+    if_missing? = Keyword.get(opts, :if_missing, false)
 
-    case {force?, configured_binary()} do
-      {false, {:ok, path}} ->
+    case {if_missing?, Installer.find_binary(config)} do
+      {true, {:ok, path}} ->
         Mix.shell().info("Lightpanda is already installed at #{path}")
 
       _ ->
-        install(force?)
+        install(config)
     end
   end
 
-  # A binary the user pointed to explicitly, or one installed earlier.
-  defp configured_binary do
-    explicit =
-      Application.get_env(:wallaby, :lightpanda, [])[:path] || System.get_env("LIGHTPANDA_PATH")
+  defp install(config) do
+    Mix.shell().info("Downloading Lightpanda #{Installer.version(config)}...")
 
-    cond do
-      explicit && File.exists?(explicit) -> {:ok, explicit}
-      File.exists?(Installer.install_path()) -> {:ok, Installer.install_path()}
-      true -> :error
-    end
-  end
-
-  defp install(force?) do
-    Mix.shell().info("Downloading Lightpanda #{Installer.version()}...")
-
-    case Installer.install(force: force?) do
+    case Installer.install(config, force: true) do
       {:ok, path} ->
         Mix.shell().info("Lightpanda installed at #{path}")
 
