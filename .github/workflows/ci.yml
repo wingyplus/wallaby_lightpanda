@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Oldest versions Wallaby 0.31 supports.
+          - elixir: "1.17"
+            otp: "27"
+          # Latest; also checks formatting and compiler warnings.
+          - elixir: "1.20"
+            otp: "29"
+            lint: true
+
+    env:
+      MIX_ENV: test
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ matrix.elixir }}
+          otp-version: ${{ matrix.otp }}
+
+      - name: Cache deps and build
+        uses: actions/cache@v6
+        with:
+          path: |
+            deps
+            _build/test
+          key: mix-${{ runner.os }}-${{ matrix.otp }}-${{ matrix.elixir }}-${{ hashFiles('mix.lock') }}
+          restore-keys: mix-${{ runner.os }}-${{ matrix.otp }}-${{ matrix.elixir }}-
+
+      - name: Cache Lightpanda
+        uses: actions/cache@v6
+        with:
+          path: _build/lightpanda
+          key: lightpanda-${{ runner.os }}-${{ hashFiles('lib/wallaby_lightpanda/installer.ex') }}
+
+      - run: mix deps.get
+
+      - name: Check formatting
+        if: matrix.lint
+        run: mix format --check-formatted
+
+      - name: Compile
+        run: mix compile ${{ matrix.lint && '--warnings-as-errors' || '' }}
+
+      - name: Install Lightpanda
+        run: mix lightpanda.install --if-missing
+
+      - run: mix test
